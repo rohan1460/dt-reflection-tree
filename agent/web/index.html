@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Daily Reflection Tree</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #faf8f4;
+    color: #2a2a2a;
+    line-height: 1.6;
+    padding: 40px 20px;
+    min-height: 100vh;
+  }
+  .container {
+    max-width: 640px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.04);
+    padding: 48px 56px;
+  }
+  .axis-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #999;
+    margin-bottom: 24px;
+    font-weight: 500;
+  }
+  .text {
+    font-size: 17px;
+    line-height: 1.65;
+    margin-bottom: 32px;
+    color: #2a2a2a;
+    white-space: pre-wrap;
+  }
+  .text.reflection {
+    font-style: italic;
+    color: #555;
+    border-left: 3px solid #d4c5a9;
+    padding-left: 20px;
+  }
+  .text.summary {
+    background: #f8f4ec;
+    padding: 24px;
+    border-radius: 6px;
+    font-size: 16px;
+  }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option {
+    background: #ffffff;
+    border: 1.5px solid #e0d9c8;
+    border-radius: 6px;
+    padding: 14px 18px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 15px;
+    color: #2a2a2a;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .option:hover {
+    border-color: #8a7a5a;
+    background: #faf6ed;
+  }
+  .option:active { transform: translateY(1px); }
+  .continue-btn {
+    background: #2a2a2a;
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-family: inherit;
+    margin-top: 8px;
+  }
+  .continue-btn:hover { background: #444; }
+  .restart {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid #eee;
+    text-align: center;
+  }
+  .restart button {
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-size: 13px;
+    text-decoration: underline;
+    font-family: inherit;
+  }
+  .divider { height: 1px; background: #eee; margin: 24px 0; }
+  .end { font-size: 18px; color: #888; text-align: center; padding: 32px 0; }
+  .error { color: #b85a3e; padding: 20px; background: #fbf3f0; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <div class="text">Loading…</div>
+</div>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------------------
+// Same engine as agent.py — ported to JS. No LLM. No network.
+// ---------------------------------------------------------------------------
+
+const GROWTH_POLES = new Set(["internal", "contribution", "wide"]);
+
+function newState() {
+  return {
+    answers: {},
+    axis1: { internal: 0, external: 0 },
+    axis2: { contribution: 0, entitlement: 0 },
+    axis3: { wide: 0, narrow: 0 },
+    composite_phrase: ""
+  };
+}
+
+function dominant(axisDict) {
+  const keys = Object.keys(axisDict);
+  const a = keys[0], b = keys[1];
+  if (axisDict[a] > axisDict[b]) return a;
+  if (axisDict[b] > axisDict[a]) return b;
+  return GROWTH_POLES.has(a) ? a : b;
+}
+
+function applySignal(state, signal) {
+  if (!signal) return;
+  const [axis, pole] = signal.split(":");
+  state[axis][pole] += 1;
+}
+
+function evaluateCondition(condition, state) {
+  condition = condition.trim();
+  if (condition === "default") return true;
+
+  if (condition.startsWith("state.")) {
+    const [left, right] = condition.split("==").map(s => s.trim());
+    const parts = left.split(".");
+    const axisKey = parts[1];
+    const prop = parts[2];
+    if (prop === "dominant") return dominant(state[axisKey]) === right;
+    return false;
+  }
+
+  if (condition.startsWith("answer_of:")) {
+    const rest = condition.slice("answer_of:".length);
+    const inIdx = rest.indexOf(" in ");
+    const nodeId = rest.slice(0, inIdx).trim();
+    let optsPart = rest.slice(inIdx + 4).trim();
+    optsPart = optsPart.replace(/^\[/, "").replace(/\]$/, "");
+    const opts = optsPart.split(",").map(o => o.trim());
+    return opts.includes(state.answers[nodeId] || "");
+  }
+
+  return false;
+}
+
+function resolveDecision(node, state) {
+  for (const rule of node.routing) {
+    if (evaluateCondition(rule.condition, state)) return rule.target;
+  }
+  throw new Error("No routing rule matched for " + node.id);
+}
+
+function compositeKey(state) {
+  return [
+    dominant(state.axis1),
+    dominant(state.axis2),
+    dominant(state.axis3)
+  ].join("-");
+}
+
+function interpolate(text, state) {
+  if (!text) return text;
+  let out = text;
+  for (const [nodeId, answer] of Object.entries(state.answers)) {
+    out = out.split("{" + nodeId + ".answer}").join(answer);
+  }
+  for (const axisKey of ["axis1", "axis2", "axis3"]) {
+    const placeholder = "{state." + axisKey + ".dominant}";
+    if (out.includes(placeholder)) {
+      out = out.split(placeholder).join(dominant(state[axisKey]));
+    }
+  }
+  out = out.split("{state.composite_phrase}").join(state.composite_phrase);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// UI walker
+// ---------------------------------------------------------------------------
+
+let TREE = null;
+let NODES = null;
+let state = null;
+const app = document.getElementById("app");
+
+function axisLabel(nodeId) {
+  if (nodeId.startsWith("A1") || nodeId.includes("A1_")) return "Axis 1 — Locus";
+  if (nodeId.startsWith("A2") || nodeId.includes("A2_")) return "Axis 2 — Orientation";
+  if (nodeId.startsWith("A3") || nodeId.includes("A3_")) return "Axis 3 — Radius";
+  if (nodeId === "SUMMARY") return "Reflection";
+  if (nodeId.startsWith("CLOSING") || nodeId === "DEC_CLOSING") return "Closing";
+  return "";
+}
+
+function renderNode(nodeId) {
+  const node = NODES[nodeId];
+
+  if (!node) {
+    app.innerHTML = '<div class="error">Tree error: node ' + nodeId + ' not found.</div>';
+    return;
+  }
+
+  const label = axisLabel(nodeId);
+
+  if (node.type === "start") {
+    app.innerHTML =
+      (label ? '<div class="axis-label">' + label + '</div>' : '') +
+      '<div class="text">' + escapeHtml(interpolate(node.text, state)) + '</div>' +
+      '<button class="continue-btn">Begin</button>';
+    app.querySelector(".continue-btn").onclick = () => renderNode(node.next);
+    return;
+  }
+
+  if (node.type === "question") {
+    const optionsHtml = node.options.map(opt =>
+      '<button class="option">' + escapeHtml(opt) + '</button>'
+    ).join("");
+    app.innerHTML =
+      (label ? '<div class="axis-label">' + label + '</div>' : '') +
+      '<div class="text">' + escapeHtml(interpolate(node.text, state)) + '</div>' +
+      '<div class="options">' + optionsHtml + '</div>';
+    app.querySelectorAll(".option").forEach((btn, i) => {
+      btn.onclick = () => {
+        const chosen = node.options[i];
+        state.answers[node.id] = chosen;
+        if (node.signals) {
+          applySignal(state, node.signals[chosen]);
+        }
+        renderNode(node.next);
+      };
+    });
+    return;
+  }
+
+  if (node.type === "decision") {
+    const target = resolveDecision(node, state);
+    renderNode(target);
+    return;
+  }
+
+  if (node.type === "reflection") {
+    app.innerHTML =
+      (label ? '<div class="axis-label">' + label + '</div>' : '') +
+      '<div class="text reflection">' + escapeHtml(interpolate(node.text, state)) + '</div>' +
+      '<button class="continue-btn">Continue</button>';
+    app.querySelector(".continue-btn").onclick = () => renderNode(node.next);
+    return;
+  }
+
+  if (node.type === "bridge") {
+    app.innerHTML =
+      (label ? '<div class="axis-label">' + label + '</div>' : '') +
+      '<div class="text">' + escapeHtml(interpolate(node.text, state)) + '</div>' +
+      '<button class="continue-btn">Continue</button>';
+    app.querySelector(".continue-btn").onclick = () => renderNode(node.next);
+    return;
+  }
+
+  if (node.type === "summary") {
+    state.composite_phrase = TREE.composite_phrases[compositeKey(state)] || "";
+    app.innerHTML =
+      '<div class="axis-label">Tonight\'s reflection</div>' +
+      '<div class="text summary">' + escapeHtml(interpolate(node.text, state)) + '</div>' +
+      '<button class="continue-btn">Continue</button>';
+    app.querySelector(".continue-btn").onclick = () => renderNode(node.next);
+    return;
+  }
+
+  if (node.type === "end") {
+    app.innerHTML =
+      '<div class="end">' + escapeHtml(interpolate(node.text, state)) + '</div>' +
+      '<div class="restart"><button onclick="start()">Start a new reflection</button></div>';
+    return;
+  }
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+async function start() {
+  state = newState();
+  if (!TREE) {
+    try {
+      const res = await fetch("../../tree/reflection-tree.json");
+      TREE = await res.json();
+      NODES = {};
+      for (const n of TREE.nodes) NODES[n.id] = n;
+    } catch (err) {
+      app.innerHTML =
+        '<div class="error">' +
+        '<strong>Could not load tree.</strong><br>' +
+        'The web UI loads <code>tree/reflection-tree.json</code> via fetch. ' +
+        'Open this file via a local web server (e.g., <code>python3 -m http.server</code> ' +
+        'from the project root) instead of double-clicking. Browsers block <code>file://</code> fetches.' +
+        '</div>';
+      return;
+    }
+  }
+  renderNode(TREE.metadata.start_node);
+}
+
+start();
+</script>
+</body>
+</html>

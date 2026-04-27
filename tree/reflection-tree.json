@@ -1,0 +1,425 @@
+{
+  "metadata": {
+    "name": "Daily Reflection Tree",
+    "version": "1.0",
+    "description": "A deterministic decision tree for end-of-day reflection across three psychological axes: Locus, Orientation, and Radius.",
+    "axes": {
+      "axis1": {
+        "name": "Locus",
+        "poles": ["internal", "external"],
+        "growth_pole": "internal",
+        "source": "Rotter (1954) Locus of Control; Dweck (2006) Mindset"
+      },
+      "axis2": {
+        "name": "Orientation",
+        "poles": ["contribution", "entitlement"],
+        "growth_pole": "contribution",
+        "source": "Campbell et al. (2004) Psychological Entitlement; Organ (1988) Organizational Citizenship Behavior"
+      },
+      "axis3": {
+        "name": "Radius",
+        "poles": ["wide", "narrow"],
+        "growth_pole": "wide",
+        "source": "Maslow (1969) Self-Transcendence; Batson (2011) Perspective-Taking"
+      }
+    },
+    "tie_break_rule": "On tied tally, dominant pole defaults to growth pole (internal/contribution/wide). Deterministic.",
+    "start_node": "START"
+  },
+  "composite_phrases": {
+    "internal-contribution-wide": "you steered, you gave, and you were thinking about more than yourself. That's a rare day — name it as such.",
+    "internal-contribution-narrow": "you steered and you gave — but mostly within your own frame. Tomorrow, the next step is to widen who you're doing it for.",
+    "internal-entitlement-wide": "you steered, but the ledger was on your mind. You did notice others — let that be the part you grow.",
+    "internal-entitlement-narrow": "you saw your agency clearly. The rest of the day was about you. That's an honest read; the next axis to grow is who else you're in this for.",
+    "external-contribution-wide": "you didn't feel in control, but you still gave, and still had others in mind. That's resilience, not weakness.",
+    "external-contribution-narrow": "the day pushed you around, but you still gave to it. Worth seeing.",
+    "external-entitlement-wide": "today the day happened to you, the ledger felt unfair, but somewhere your attention was on others. Hold onto that thread tomorrow.",
+    "external-entitlement-narrow": "today was heavy, and most of it landed on you. That's a real read. The growing edge isn't to deny the heaviness — it's to find one small place tomorrow where you're the steerer, the giver, or the one paying attention to someone else. Just one."
+  },
+  "nodes": [
+    {
+      "id": "START",
+      "type": "start",
+      "text": "Take a breath. The day's done. Let's spend a few minutes looking at it together — not to grade you, just to notice.",
+      "options": null,
+      "signals": null,
+      "next": "A1_OPEN",
+      "routing": null
+    },
+    {
+      "id": "A1_OPEN",
+      "type": "question",
+      "text": "In one word, how would you describe today?",
+      "options": ["Heavy", "Productive", "Mixed", "Frustrating", "Quiet"],
+      "signals": null,
+      "next": "A1_Q2",
+      "routing": null
+    },
+    {
+      "id": "A1_Q2",
+      "type": "question",
+      "text": "Think of one moment today that didn't go the way you wanted. What's the first thing that comes to mind?",
+      "options": [
+        "I keep replaying what I could have done differently",
+        "It wouldn't have happened if something or someone had been different",
+        "I adjusted in the moment and moved on",
+        "I'm still stuck in it, honestly"
+      ],
+      "signals": {
+        "I keep replaying what I could have done differently": "axis1:internal",
+        "It wouldn't have happened if something or someone had been different": "axis1:external",
+        "I adjusted in the moment and moved on": "axis1:internal",
+        "I'm still stuck in it, honestly": "axis1:external"
+      },
+      "next": "A1_Q3",
+      "routing": null
+    },
+    {
+      "id": "A1_Q3",
+      "type": "question",
+      "text": "After that moment, what was your next move?",
+      "options": [
+        "I changed my approach and tried again",
+        "I waited to see what would happen",
+        "I asked someone for input, then decided",
+        "I pushed it aside and worked on something else"
+      ],
+      "signals": {
+        "I changed my approach and tried again": "axis1:internal",
+        "I waited to see what would happen": "axis1:external",
+        "I asked someone for input, then decided": "axis1:internal",
+        "I pushed it aside and worked on something else": "axis1:external"
+      },
+      "next": "DEC_A1_DOMINANT",
+      "routing": null
+    },
+    {
+      "id": "DEC_A1_DOMINANT",
+      "type": "decision",
+      "text": null,
+      "options": null,
+      "signals": null,
+      "next": null,
+      "routing": [
+        {"condition": "state.axis1.dominant == internal", "target": "A1_R_INT"},
+        {"condition": "default", "target": "A1_R_EXT"}
+      ]
+    },
+    {
+      "id": "A1_R_INT",
+      "type": "reflection",
+      "text": "Today you saw your hand on the wheel — even when the road got rough. That's not the same as everything going right. It's the quieter thing: noticing that you made a call, and the call was yours.",
+      "options": null,
+      "signals": null,
+      "next": "DEC_A1_BRIDGE",
+      "routing": null
+    },
+    {
+      "id": "A1_R_EXT",
+      "type": "reflection",
+      "text": "A hard day pulls attention outward — toward what others did, what got in the way, what wasn't fair. That's a real reading of the day. Tucked inside it, though, is usually one small place where you chose. Not a big choice — a small one. A pause. A reply. A breath. That's the place to come back to tomorrow.",
+      "options": null,
+      "signals": null,
+      "next": "DEC_A1_BRIDGE",
+      "routing": null
+    },
+    {
+      "id": "DEC_A1_BRIDGE",
+      "type": "decision",
+      "text": null,
+      "options": null,
+      "signals": null,
+      "next": null,
+      "routing": [
+        {"condition": "state.axis1.dominant == internal", "target": "BRIDGE_A1_A2_INT"},
+        {"condition": "default", "target": "BRIDGE_A1_A2_EXT"}
+      ]
+    },
+    {
+      "id": "BRIDGE_A1_A2_INT",
+      "type": "bridge",
+      "text": "So you saw where you steered today. Now let's look at a different angle — what you gave, and what you expected back.",
+      "options": null,
+      "signals": null,
+      "next": "A2_Q1",
+      "routing": null
+    },
+    {
+      "id": "BRIDGE_A1_A2_EXT",
+      "type": "bridge",
+      "text": "Whatever today asked of you, it also gave you a chance to give something back. Let's look at that.",
+      "options": null,
+      "signals": null,
+      "next": "A2_Q1",
+      "routing": null
+    },
+    {
+      "id": "A2_Q1",
+      "type": "question",
+      "text": "Pick the moment that's most true of today:",
+      "options": [
+        "I helped someone with something that wasn't my job",
+        "I felt I deserved more recognition than I got",
+        "I taught or explained something to someone",
+        "I felt others weren't carrying their share",
+        "Honestly — none of these. Today was just heads-down work."
+      ],
+      "signals": {
+        "I helped someone with something that wasn't my job": "axis2:contribution",
+        "I felt I deserved more recognition than I got": "axis2:entitlement",
+        "I taught or explained something to someone": "axis2:contribution",
+        "I felt others weren't carrying their share": "axis2:entitlement",
+        "Honestly — none of these. Today was just heads-down work.": null
+      },
+      "next": "A2_Q2",
+      "routing": null
+    },
+    {
+      "id": "A2_Q2",
+      "type": "question",
+      "text": "When you think about what was missing today, what's the closest match?",
+      "options": [
+        "Someone needed help and I didn't step in",
+        "I didn't get the credit or support I needed",
+        "I had more to offer than the day asked of me",
+        "Things were owed to me that didn't come through"
+      ],
+      "signals": {
+        "Someone needed help and I didn't step in": "axis2:contribution",
+        "I didn't get the credit or support I needed": "axis2:entitlement",
+        "I had more to offer than the day asked of me": "axis2:contribution",
+        "Things were owed to me that didn't come through": "axis2:entitlement"
+      },
+      "next": "A2_Q3",
+      "routing": null
+    },
+    {
+      "id": "A2_Q3",
+      "type": "question",
+      "text": "Did you do anything today that nobody asked you to do?",
+      "options": [
+        "Yes — and I'm glad I did",
+        "Yes — and I'm a bit annoyed I had to",
+        "No — I stuck to what was on my plate",
+        "No — but there was something I noticed and skipped"
+      ],
+      "signals": {
+        "Yes — and I'm glad I did": "axis2:contribution",
+        "Yes — and I'm a bit annoyed I had to": "axis2:entitlement",
+        "No — I stuck to what was on my plate": null,
+        "No — but there was something I noticed and skipped": "axis2:contribution"
+      },
+      "next": "DEC_A2_DOMINANT",
+      "routing": null
+    },
+    {
+      "id": "DEC_A2_DOMINANT",
+      "type": "decision",
+      "text": null,
+      "options": null,
+      "signals": null,
+      "next": null,
+      "routing": [
+        {"condition": "state.axis2.dominant == contribution", "target": "A2_R_CONTRIB"},
+        {"condition": "default", "target": "A2_R_ENTITLE"}
+      ]
+    },
+    {
+      "id": "A2_R_CONTRIB",
+      "type": "reflection",
+      "text": "You gave more than the day asked of you. That's the quietest, most reliable form of professional growth — not visible on a tracker, not always recognized, but it's what the people around you remember.",
+      "options": null,
+      "signals": null,
+      "next": "DEC_A2_BRIDGE",
+      "routing": null
+    },
+    {
+      "id": "A2_R_ENTITLE",
+      "type": "reflection",
+      "text": "Some days the ledger feels off — you put in more than you got back, or what was owed didn't show up. That's a real and common feeling. Worth asking softly though: was there a moment today when someone else was watching their own ledger come up short, and you could have shifted theirs without anyone clapping?",
+      "options": null,
+      "signals": null,
+      "next": "DEC_A2_BRIDGE",
+      "routing": null
+    },
+    {
+      "id": "DEC_A2_BRIDGE",
+      "type": "decision",
+      "text": null,
+      "options": null,
+      "signals": null,
+      "next": null,
+      "routing": [
+        {"condition": "state.axis2.dominant == contribution", "target": "BRIDGE_A2_A3_CONTRIB"},
+        {"condition": "default", "target": "BRIDGE_A2_A3_ENTITLE"}
+      ]
+    },
+    {
+      "id": "BRIDGE_A2_A3_CONTRIB",
+      "type": "bridge",
+      "text": "You've looked at how you steered, and what you gave. One more angle — who you were thinking about while you did it.",
+      "options": null,
+      "signals": null,
+      "next": "A3_Q1",
+      "routing": null
+    },
+    {
+      "id": "BRIDGE_A2_A3_ENTITLE",
+      "type": "bridge",
+      "text": "Now the widest question — when today's hard moments came up, who was actually in your head?",
+      "options": null,
+      "signals": null,
+      "next": "A3_Q1",
+      "routing": null
+    },
+    {
+      "id": "A3_Q1",
+      "type": "question",
+      "text": "When you replay today's hardest moment, whose face do you see?",
+      "options": [
+        "Just my own",
+        "A teammate or colleague",
+        "My manager",
+        "A customer or end user we serve"
+      ],
+      "signals": {
+        "Just my own": "axis3:narrow",
+        "A teammate or colleague": "axis3:wide",
+        "My manager": "axis3:narrow",
+        "A customer or end user we serve": "axis3:wide"
+      },
+      "next": "A3_Q2",
+      "routing": null
+    },
+    {
+      "id": "A3_Q2",
+      "type": "question",
+      "text": "Who did today's work matter for, most of all?",
+      "options": [
+        "Me — my goals, my growth, my standing",
+        "My team's deadline or output",
+        "A specific person who needed it from us",
+        "Honestly, I'm not sure it mattered for anyone today"
+      ],
+      "signals": {
+        "Me — my goals, my growth, my standing": "axis3:narrow",
+        "My team's deadline or output": "axis3:wide",
+        "A specific person who needed it from us": "axis3:wide",
+        "Honestly, I'm not sure it mattered for anyone today": null
+      },
+      "next": "A3_Q3",
+      "routing": null
+    },
+    {
+      "id": "A3_Q3",
+      "type": "question",
+      "text": "When you think about tomorrow, what's the first thing that pulls your attention?",
+      "options": [
+        "What I have to deliver or get through",
+        "What someone else is counting on me for",
+        "A conversation I owe someone",
+        "Honestly — just getting through it"
+      ],
+      "signals": {
+        "What I have to deliver or get through": "axis3:narrow",
+        "What someone else is counting on me for": "axis3:wide",
+        "A conversation I owe someone": "axis3:wide",
+        "Honestly — just getting through it": "axis3:narrow"
+      },
+      "next": "DEC_A3_DOMINANT",
+      "routing": null
+    },
+    {
+      "id": "DEC_A3_DOMINANT",
+      "type": "decision",
+      "text": null,
+      "options": null,
+      "signals": null,
+      "next": null,
+      "routing": [
+        {"condition": "state.axis3.dominant == wide", "target": "A3_R_WIDE"},
+        {"condition": "default", "target": "A3_R_NARROW"}
+      ]
+    },
+    {
+      "id": "A3_R_WIDE",
+      "type": "reflection",
+      "text": "Today, your attention was outside yourself for a meaningful chunk of it. That's the orientation Maslow called self-transcendence — and it's also, not coincidentally, the orientation that makes work feel like it means something. Most days won't feel this way. The fact that today did is worth noticing.",
+      "options": null,
+      "signals": null,
+      "next": "SUMMARY",
+      "routing": null
+    },
+    {
+      "id": "A3_R_NARROW",
+      "type": "reflection",
+      "text": "Today the world shrank to about your size — your work, your stress, your goals. That happens, especially on heavy days. The shift isn't to force yourself to care about more. It's just to notice, tomorrow morning, one person whose day will run through yours — and let that travel with you.",
+      "options": null,
+      "signals": null,
+      "next": "SUMMARY",
+      "routing": null
+    },
+    {
+      "id": "SUMMARY",
+      "type": "summary",
+      "text": "Tonight you described today as \"{A1_OPEN.answer}\". Across the three angles:\n\n  • On agency, you leaned {state.axis1.dominant}.\n  • On contribution, you leaned {state.axis2.dominant}.\n  • On radius of concern, you leaned {state.axis3.dominant}.\n\nThe thread running through it: {state.composite_phrase}",
+      "options": null,
+      "signals": null,
+      "next": "CLOSING_Q",
+      "routing": null
+    },
+    {
+      "id": "CLOSING_Q",
+      "type": "question",
+      "text": "One thing to carry into tomorrow:",
+      "options": [
+        "One small thing I'll choose differently",
+        "One person I'll pay closer attention to",
+        "Permission to let today be over",
+        "Nothing — just sleep"
+      ],
+      "signals": null,
+      "next": "DEC_CLOSING",
+      "routing": null
+    },
+    {
+      "id": "DEC_CLOSING",
+      "type": "decision",
+      "text": null,
+      "options": null,
+      "signals": null,
+      "next": null,
+      "routing": [
+        {"condition": "answer_of:CLOSING_Q in [One small thing I'll choose differently, One person I'll pay closer attention to]", "target": "CLOSING_R_GROWTH"},
+        {"condition": "default", "target": "CLOSING_R_REST"}
+      ]
+    },
+    {
+      "id": "CLOSING_R_GROWTH",
+      "type": "reflection",
+      "text": "Good. Don't make it big. Small choices, repeated, are what move the spectrum.",
+      "options": null,
+      "signals": null,
+      "next": "END",
+      "routing": null
+    },
+    {
+      "id": "CLOSING_R_REST",
+      "type": "reflection",
+      "text": "Also good. Some days the most useful reflection is to put it down. Sleep well.",
+      "options": null,
+      "signals": null,
+      "next": "END",
+      "routing": null
+    },
+    {
+      "id": "END",
+      "type": "end",
+      "text": "See you tomorrow.",
+      "options": null,
+      "signals": null,
+      "next": null,
+      "routing": null
+    }
+  ]
+}
